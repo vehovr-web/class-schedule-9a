@@ -1,0 +1,59 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 35
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build debug APK
+        run: gradle :app:assembleDebug
+
+      - name: Prepare friend install ZIP
+        run: |
+          mkdir -p deliver
+          cp app/build/outputs/apk/debug/app-debug.apk deliver/Расписание-9А.apk
+          cat > deliver/ИНСТРУКЦИЯ.txt <<'EOF'
+          УСТАНОВКА РАСПИСАНИЯ 9А
+
+          1. Распакуйте этот ZIP обычным распаковщиком.
+          2. Нажмите на файл Расписание-9А.apk.
+          3. Если Android попросит, разрешите установку приложений из этого источника.
+          4. Повторно нажмите APK и завершите установку.
+          5. Откройте приложение «Расписание 9А».
+
+          Это первая версия с фиксированным расписанием.
+          Для установки обновлений используйте APK, собранный из той же версии проекта.
+          EOF
+          cd deliver && zip -j ../Расписание-9А-для-друзей.zip Расписание-9А.apk ИНСТРУКЦИЯ.txt
+
+      - name: Upload install ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Расписание-9А-для-друзей
+          path: Расписание-9А-для-друзей.zip
+          retention-days: 30
