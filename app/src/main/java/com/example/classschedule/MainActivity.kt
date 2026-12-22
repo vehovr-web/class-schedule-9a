@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -38,14 +39,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -63,6 +72,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,6 +82,8 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.Duration
+
+private val LocalGlassStrength = compositionLocalOf { 2 }
 
 private val DarkColors = darkColorScheme(
     primary = Color(0xFFB7A9FF),
@@ -109,7 +121,11 @@ private fun ScheduleApp() {
     val preferences = remember {
         context.getSharedPreferences("schedule_preferences", Context.MODE_PRIVATE)
     }
-    var isDark by remember { mutableStateOf(preferences.getBoolean("dark_theme", true)) }
+    var themeMode by remember { mutableIntStateOf(preferences.getInt("theme_mode", if (preferences.getBoolean("dark_theme", true)) 2 else 1)) }
+    var animationsEnabled by remember { mutableStateOf(preferences.getBoolean("animations_enabled", true)) }
+    var glassStrength by remember { mutableIntStateOf(preferences.getInt("glass_strength", 2)) }
+    val systemDark = isSystemInDarkTheme()
+    val isDark = when (themeMode) { 1 -> false; 2 -> true; else -> systemDark }
     val todayIndex = LocalDate.now().dayOfWeek.value - 1
     var selectedDay by rememberSaveable {
         mutableIntStateOf(if (todayIndex in ScheduleData.schoolDays.indices) todayIndex else 0)
@@ -119,25 +135,40 @@ private fun ScheduleApp() {
     LaunchedEffect(Unit) {
         while (true) {
             currentTime = LocalTime.now()
-            delay(30_000)
+            delay(15_000)
         }
     }
 
     MaterialTheme(colorScheme = if (isDark) DarkColors else LightColors) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
-        ) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            CompositionLocalProvider(LocalGlassStrength provides glassStrength) {
             ScheduleScreen(
                 selectedDay = selectedDay,
                 onDaySelected = { selectedDay = it.coerceIn(ScheduleData.schoolDays.indices) },
                 isDark = isDark,
                 onThemeToggle = {
-                    isDark = !isDark
-                    preferences.edit().putBoolean("dark_theme", isDark).apply()
+                    themeMode = if (isDark) 1 else 2
+                    preferences.edit().putInt("theme_mode", themeMode).putBoolean("dark_theme", themeMode == 2).apply()
                     ScheduleWidgetUpdater.updateAll(context)
                 },
-                currentTime = currentTime
+                currentTime = currentTime,
+                themeMode = themeMode,
+                onThemeModeChange = { mode ->
+                    themeMode = mode
+                    val widgetDark = when (mode) { 1 -> false; 2 -> true; else -> systemDark }
+                    preferences.edit().putInt("theme_mode", mode).putBoolean("dark_theme", widgetDark).apply()
+                    ScheduleWidgetUpdater.updateAll(context)
+                },
+                animationsEnabled = animationsEnabled,
+                onAnimationsEnabledChange = {
+                    animationsEnabled = it
+                    preferences.edit().putBoolean("animations_enabled", it).apply()
+                },
+                glassStrength = glassStrength,
+                onGlassStrengthChange = {
+                    glassStrength = it
+                    preferences.edit().putInt("glass_strength", it).apply()
+                }
             )
         }
     }
@@ -149,7 +180,172 @@ private fun ScheduleScreen(
     onDaySelected: (Int) -> Unit,
     isDark: Boolean,
     onThemeToggle: () -> Unit,
-    currentTime: LocalTime
+    currentTime: LocalTime,
+    themeMode: Int,
+    onThemeModeChange: (Int) -> Unit,
+    animationsEnabled: Boolean,
+    onAnimationsEnabledChange: (Boolean) -> Unit,
+    glassStrength: Int,
+    onGlassStrengthChange: (Int) -> Unit
+) {
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (selectedTab == 0) {
+                ScheduleHome(
+                    selectedDay = selectedDay,
+                    onDaySelected = onDaySelected,
+                    isDark = isDark,
+                    onThemeToggle = onThemeToggle,
+                    currentTime = currentTime,
+                    animationsEnabled = animationsEnabled
+                )
+            } else {
+                SettingsScreen(
+                    isDark = isDark,
+                    themeMode = themeMode,
+                    onThemeModeChange = onThemeModeChange,
+                    animationsEnabled = animationsEnabled,
+                    onAnimationsEnabledChange = onAnimationsEnabledChange,
+                    glassStrength = glassStrength,
+                    onGlassStrengthChange = onGlassStrengthChange
+                )
+            }
+        }
+        GlassPanel(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            isDark = isDark,
+            shape = RoundedCornerShape(26.dp)
+        ) {
+            Row(Modifier.fillMaxWidth().padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                BottomNavItem(
+                    modifier = Modifier.weight(1f),
+                    selected = selectedTab == 0,
+                    icon = { Icon(Icons.Filled.CalendarMonth, contentDescription = null) },
+                    label = "Расписание",
+                    onClick = { selectedTab = 0 }
+                )
+                BottomNavItem(
+                    modifier = Modifier.weight(1f),
+                    selected = selectedTab == 1,
+                    icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                    label = "Настройки",
+                    onClick = { selectedTab = 1 }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomNavItem(
+    modifier: Modifier = Modifier,
+    selected: Boolean,
+    icon: @Composable () -> Unit,
+    label: String,
+    onClick: () -> Unit
+) {
+    val scale by animateFloatAsState(
+        targetValue = if (selected) 1f else 0.97f,
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = 520f),
+        label = "bottom-nav-scale"
+    )
+    Column(
+        modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(vertical = 9.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        CompositionLocalProvider(LocalContentColor provides if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) {
+            icon()
+            Text(label, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+        }
+    }
+}
+
+@Composable
+private fun SettingsScreen(
+    isDark: Boolean,
+    themeMode: Int,
+    onThemeModeChange: (Int) -> Unit,
+    animationsEnabled: Boolean,
+    onAnimationsEnabledChange: (Boolean) -> Unit,
+    glassStrength: Int,
+    onGlassStrengthChange: (Int) -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
+    ) {
+        Spacer(Modifier.height(28.dp))
+        Text("НАСТРОЙКИ", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        Text("Под себя", color = MaterialTheme.colorScheme.onBackground, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(22.dp))
+        Text("Оформление", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        Spacer(Modifier.height(10.dp))
+        GlassPanel(Modifier.fillMaxWidth(), isDark, RoundedCornerShape(24.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Тема приложения", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                listOf("Системная", "Светлая", "Тёмная").forEachIndexed { index, title ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .background(if (themeMode == index) MaterialTheme.colorScheme.primary.copy(alpha = 0.13f) else Color.Transparent)
+                            .clickable { onThemeModeChange(index) }.padding(11.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(title, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                        if (themeMode == index) Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Text("Эффекты", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        Spacer(Modifier.height(10.dp))
+        GlassPanel(Modifier.fillMaxWidth(), isDark, RoundedCornerShape(24.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Плавные анимации", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                        Text("Переходы и отклик на касания", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                    }
+                    Switch(checked = animationsEnabled, onCheckedChange = onAnimationsEnabledChange)
+                }
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Выраженность стекла", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                        Text(listOf("Лёгкая", "Средняя", "Яркая")[glassStrength.coerceIn(0, 2)], color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+                    }
+                    Slider(value = glassStrength.toFloat(), onValueChange = { onGlassStrengthChange(it.toInt().coerceIn(0, 2)) }, valueRange = 0f..2f, steps = 1)
+                    Text("Настройки сохраняются только на этом телефоне.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        GlassPanel(Modifier.fillMaxWidth(), isDark, RoundedCornerShape(22.dp)) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Text("Liquid Glass", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                    Text("Полупрозрачные панели и мягкие блики", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScheduleHome(
+    selectedDay: Int,
+    onDaySelected: (Int) -> Unit,
+    isDark: Boolean,
+    onThemeToggle: () -> Unit,
+    currentTime: LocalTime,
+    animationsEnabled: Boolean
 ) {
     val day = ScheduleData.schoolDays[selectedDay]
     val todayIndex = ScheduleData.weekdayIndex()
@@ -365,10 +561,14 @@ private fun ScheduleScreen(
                 transitionSpec = {
                     // Никакого эффекта «перелистывания слайда»: короткое мягкое
                     // появление с едва заметным масштабированием.
-                    (fadeIn(animationSpec = tween(190)) +
-                        scaleIn(initialScale = 0.985f, animationSpec = tween(220))) togetherWith
-                        (fadeOut(animationSpec = tween(110)) +
-                            scaleOut(targetScale = 0.992f, animationSpec = tween(130)))
+                    if (animationsEnabled) {
+                        (fadeIn(animationSpec = tween(260)) +
+                            scaleIn(initialScale = 0.992f, animationSpec = tween(300))) togetherWith
+                            (fadeOut(animationSpec = tween(180)) +
+                                scaleOut(targetScale = 0.996f, animationSpec = tween(200)))
+                    } else {
+                        fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0))
+                    }
                 },
                 label = "schedule-day-transition"
             ) { animatedDay ->
@@ -628,14 +828,15 @@ private fun GlassPanel(
 ) {
     val surface = MaterialTheme.colorScheme.surface
     val variant = MaterialTheme.colorScheme.surfaceVariant
+    val glassFactor = when (LocalGlassStrength.current.coerceIn(0, 2)) { 0 -> 0.72f; 1 -> 0.88f; else -> 1f }
     Box(
         modifier = modifier
             .clip(shape)
             .background(
                 Brush.linearGradient(
                     listOf(
-                        surface.copy(alpha = if (isDark) 0.78f else 0.84f),
-                        variant.copy(alpha = if (isDark) 0.52f else 0.48f)
+                        surface.copy(alpha = (if (isDark) 0.78f else 0.84f) * glassFactor),
+                        variant.copy(alpha = (if (isDark) 0.52f else 0.48f) * glassFactor)
                     )
                 )
             )
