@@ -5,10 +5,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -70,6 +71,7 @@ import androidx.compose.animation.core.spring
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.Duration
 
 private val DarkColors = darkColorScheme(
     primary = Color(0xFFB7A9FF),
@@ -235,7 +237,14 @@ private fun ScheduleScreen(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(16.dp))
+            NextLessonPanel(
+                dayIndex = selectedDay,
+                isToday = isTodaySelected,
+                currentTime = currentTime,
+                isDark = isDark
+            )
+            Spacer(Modifier.height(18.dp))
             Text(
                 text = "Учебная неделя",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -354,8 +363,12 @@ private fun ScheduleScreen(
                     .weight(1f)
                     .fillMaxWidth(),
                 transitionSpec = {
-                    (fadeIn() + slideInHorizontally { it / 7 }) togetherWith
-                        (fadeOut() + slideOutHorizontally { -it / 7 })
+                    // Никакого эффекта «перелистывания слайда»: короткое мягкое
+                    // появление с едва заметным масштабированием.
+                    (fadeIn(animationSpec = tween(190)) +
+                        scaleIn(initialScale = 0.985f, animationSpec = tween(220))) togetherWith
+                        (fadeOut(animationSpec = tween(110)) +
+                            scaleOut(targetScale = 0.992f, animationSpec = tween(130)))
                 },
                 label = "schedule-day-transition"
             ) { animatedDay ->
@@ -366,6 +379,109 @@ private fun ScheduleScreen(
                     onSwipeNext = { onDaySelected((animatedDay + 1).coerceAtMost(4)) },
                     onSwipePrevious = { onDaySelected((animatedDay - 1).coerceAtLeast(0)) }
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NextLessonPanel(
+    dayIndex: Int,
+    isToday: Boolean,
+    currentTime: LocalTime,
+    isDark: Boolean
+) {
+    val lessons = remember(dayIndex) { ScheduleData.lessonsForDay(dayIndex) }
+    val nextLesson = if (isToday) lessons.firstOrNull {
+        currentTime < LocalTime.parse(it.end)
+    } else lessons.firstOrNull()
+    val activeLesson = nextLesson?.takeIf {
+        isToday && currentTime >= LocalTime.parse(it.start) && currentTime < LocalTime.parse(it.end)
+    }
+    val remainingText = when {
+        nextLesson == null -> "На сегодня уроков больше нет"
+        activeLesson != null -> {
+            val minutes = Duration.between(currentTime, LocalTime.parse(activeLesson.end)).toMinutes().coerceAtLeast(0)
+            "До конца урока $minutes мин"
+        }
+        isToday && currentTime < LocalTime.parse(nextLesson.start) -> {
+            val minutes = Duration.between(currentTime, LocalTime.parse(nextLesson.start)).toMinutes().coerceAtLeast(0)
+            "До начала $minutes мин"
+        }
+        isToday -> "Уроки на сегодня закончились"
+        else -> "Первый урок дня"
+    }
+    val progress = if (isToday && activeLesson != null) {
+        val start = LocalTime.parse(activeLesson.start).toSecondOfDay().toFloat()
+        val end = LocalTime.parse(activeLesson.end).toSecondOfDay().toFloat()
+        ((currentTime.toSecondOfDay() - start) / (end - start)).coerceIn(0f, 1f)
+    } else 0f
+
+    GlassPanel(
+        modifier = Modifier.fillMaxWidth(),
+        isDark = isDark,
+        shape = RoundedCornerShape(26.dp)
+    ) {
+        Column(Modifier.padding(horizontal = 17.dp, vertical = 15.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = if (activeLesson != null) "СЕЙЧАС ИДЁТ" else "СЛЕДУЮЩИЙ УРОК",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.4.sp
+                    )
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        text = nextLesson?.subject ?: "Отдыхай!",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = nextLesson?.let { "${it.start} — ${it.end}" } ?: "Занятия завершены",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = nextLesson?.number?.toString() ?: "✓",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            Spacer(Modifier.height(11.dp))
+            Text(
+                text = remainingText,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp
+            )
+            if (activeLesson != null) {
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    Modifier.fillMaxWidth().height(5.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                ) {
+                    Box(
+                        Modifier.fillMaxWidth(progress).height(5.dp)
+                            .clip(CircleShape)
+                            .background(Brush.horizontalGradient(listOf(
+                                MaterialTheme.colorScheme.primary,
+                                Color(0xFF82D8F4)
+                            )))
+                    )
+                }
             }
         }
     }
@@ -537,13 +653,25 @@ private fun GlassPanel(
                 shape
             )
     ) {
-        // Тонкий внутренний блик сверху имитирует отражение на стекле.
+        // Два отражения и лёгкая верхняя вуаль создают глубину стеклянной панели.
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .align(Alignment.TopCenter)
-                .background(Color.White.copy(alpha = if (isDark) 0.24f else 0.66f))
+            modifier = Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = if (isDark) 0.075f else 0.24f),
+                        Color.Transparent,
+                        MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.035f else 0.055f)
+                    )
+                )
+            )
+        )
+        Box(
+            modifier = Modifier.fillMaxWidth().height(1.dp).align(Alignment.TopCenter)
+                .background(Brush.horizontalGradient(listOf(
+                    Color.Transparent,
+                    Color.White.copy(alpha = if (isDark) 0.58f else 0.88f),
+                    Color.Transparent
+                )))
         )
         content()
     }
