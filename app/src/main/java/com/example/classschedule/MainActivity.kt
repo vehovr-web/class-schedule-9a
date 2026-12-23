@@ -142,34 +142,35 @@ private fun ScheduleApp() {
     MaterialTheme(colorScheme = if (isDark) DarkColors else LightColors) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             CompositionLocalProvider(LocalGlassStrength provides glassStrength) {
-            ScheduleScreen(
-                selectedDay = selectedDay,
-                onDaySelected = { selectedDay = it.coerceIn(ScheduleData.schoolDays.indices) },
-                isDark = isDark,
-                onThemeToggle = {
-                    themeMode = if (isDark) 1 else 2
-                    preferences.edit().putInt("theme_mode", themeMode).putBoolean("dark_theme", themeMode == 2).apply()
-                    ScheduleWidgetUpdater.updateAll(context)
-                },
-                currentTime = currentTime,
-                themeMode = themeMode,
-                onThemeModeChange = { mode ->
-                    themeMode = mode
-                    val widgetDark = when (mode) { 1 -> false; 2 -> true; else -> systemDark }
-                    preferences.edit().putInt("theme_mode", mode).putBoolean("dark_theme", widgetDark).apply()
-                    ScheduleWidgetUpdater.updateAll(context)
-                },
-                animationsEnabled = animationsEnabled,
-                onAnimationsEnabledChange = {
-                    animationsEnabled = it
-                    preferences.edit().putBoolean("animations_enabled", it).apply()
-                },
-                glassStrength = glassStrength,
-                onGlassStrengthChange = {
-                    glassStrength = it
-                    preferences.edit().putInt("glass_strength", it).apply()
-                }
-            )
+                ScheduleScreen(
+                    selectedDay = selectedDay,
+                    onDaySelected = { selectedDay = it.coerceIn(ScheduleData.schoolDays.indices) },
+                    isDark = isDark,
+                    onThemeToggle = {
+                        themeMode = if (isDark) 1 else 2
+                        preferences.edit().putInt("theme_mode", themeMode).putBoolean("dark_theme", themeMode == 2).apply()
+                        ScheduleWidgetUpdater.updateAll(context)
+                    },
+                    currentTime = currentTime,
+                    themeMode = themeMode,
+                    onThemeModeChange = { mode ->
+                        themeMode = mode
+                        val widgetDark = when (mode) { 1 -> false; 2 -> true; else -> systemDark }
+                        preferences.edit().putInt("theme_mode", mode).putBoolean("dark_theme", widgetDark).apply()
+                        ScheduleWidgetUpdater.updateAll(context)
+                    },
+                    animationsEnabled = animationsEnabled,
+                    onAnimationsEnabledChange = {
+                        animationsEnabled = it
+                        preferences.edit().putBoolean("animations_enabled", it).apply()
+                    },
+                    glassStrength = glassStrength,
+                    onGlassStrengthChange = {
+                        glassStrength = it
+                        preferences.edit().putInt("glass_strength", it).apply()
+                    }
+                )
+            }
         }
     }
 }
