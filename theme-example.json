@@ -1,0 +1,14 @@
+{
+  "format": "class-schedule-theme",
+  "version": 1,
+  "name": "Ocean Blue",
+  "darkBackground": "#0A1928",
+  "lightBackground": "#EDF7FB",
+  "darkSurface": "#18364A",
+  "lightSurface": "#FFFFFF",
+  "accent": "#63C8E8",
+  "darkText": "#F4F3FC",
+  "lightText": "#191B27",
+  "darkSecondary": "#B5D9E7",
+  "lightSecondary": "#587485"
+}

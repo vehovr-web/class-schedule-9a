@@ -1,51 +1,63 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="18dp"
-    android:background="@drawable/widget_glass_dark">
+    android:layout_height="match_parent">
 
-    <TextView
-        android:id="@+id/widget_title"
+    <ImageView
+        android:id="@+id/widget_background"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="РАСПИСАНИЕ 9А"
-        android:textColor="#F4F3FC"
-        android:textSize="16sp"
-        android:textStyle="bold"
-        android:letterSpacing="0.07" />
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:importantForAccessibility="no" />
 
-    <TextView
-        android:id="@+id/widget_subtitle"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="ПОНЕДЕЛЬНИК · 22 декабря"
-        android:textColor="#B9C1D5"
-        android:textSize="11sp"
-        android:textStyle="bold" />
-
-    <TextView
+    <LinearLayout
         android:id="@+id/widget_content"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:layout_marginTop="12dp"
-        android:gravity="center_vertical"
-        android:lineSpacingExtra="6dp"
-        android:text="○ 1. 08:00–08:40  Математика\n○ 2. 08:50–09:30  Химия\n○ 3. 09:45–10:25  Русский язык"
-        android:textColor="#F4F3FC"
-        android:textSize="12sp" />
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="18dp">
 
-    <TextView
-        android:id="@+id/widget_footer"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="Нажми, чтобы открыть приложение"
-        android:textColor="#B9C1D5"
-        android:textSize="9sp"
-        android:textStyle="bold" />
-</LinearLayout>
+        <TextView
+            android:id="@+id/widget_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="РАСПИСАНИЕ 9А"
+            android:textColor="#F4F3FC"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.06" />
+
+        <TextView
+            android:id="@+id/widget_subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:text="ПОНЕДЕЛЬНИК · 22 декабря"
+            android:textColor="#B9C1D5"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_content"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:layout_marginTop="12dp"
+            android:gravity="center_vertical"
+            android:lineSpacingExtra="6dp"
+            android:text="08:00  Математика\n08:50  Химия\n09:45  Русский язык"
+            android:textColor="#F4F3FC"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/widget_footer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="7dp"
+            android:text="РАСПИСАНИЕ 9А · открыть"
+            android:textColor="#B9C1D5"
+            android:textSize="9sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</FrameLayout>
